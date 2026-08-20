@@ -121,7 +121,7 @@ Read → very healthy, actively shipped daily, strong commercial backing.
 | b. Generate animation? | ✅ **Yes, best-in-class** | Deterministic code animation, springs, transitions, effects, 3D |
 | c. Generate real person visual? | ❌ **No** | No generative model. Options → record yourself (Recorder), stock footage, or 3rd-party avatar API (HeyGen/D-ID) then composite in Remotion |
 | d. Combine existing video + ornaments/text? | ✅ **Yes, strong** | `<OffthreadVideo>` + absolute-positioned layers, captions, zooms, transitions |
-| e. Edit existing video? | ⚠️ **Yes, programmatically** | Trim/cut/reorder/speed/overlay via code. **Not** a timeline NLE by default — Studio Visual Mode + Editor Starter ($600) add GUI editing |
+| e. Edit existing video? | ⚠️ **Yes, programmatically** | Trim/cut/reorder/speed/overlay via code. **Not** a timeline **NLE** (Non-Linear Editor = drag-and-drop timeline app like Premiere / Final Cut / DaVinci / CapCut) by default — Studio Visual Mode + Editor Starter ($600) add GUI editing |
 | f. Verdict | 🟢 Strong for templated/automated channels · 🟡 Overkill for one-off vlogs · 🔴 Wrong tool for "type a prompt, get cinematic footage" | — |
 
 ### Honest limitations
@@ -129,7 +129,7 @@ Read → very healthy, actively shipped daily, strong commercial backing.
 - No text-to-video diffusion, no image generation, no voice — those are **external APIs you call**, Remotion only composites the result.
 - Render is CPU/GPU-bound headless Chromium → long 4K videos are slow locally.
 - Requires React/TypeScript. Agents lower this a lot, but debugging is coding.
-- Not a click-and-drag NLE like CapCut/Premiere. Visual Mode ≠ full timeline editing.
+- Not a click-and-drag **NLE** (Non-Linear Editor — a timeline UI where you drag clips around) like CapCut / Premiere. Visual Mode ≠ full timeline editing.
 - Free license only if you're an individual or ≤3-employee company.
 
 ### Pipeline for an automated Shorts channel
@@ -203,7 +203,144 @@ Solo creator on free license, local rendering, own voice → **$0/video**.
 
 ---
 
-## 5. Example showcase
+## 5. Tested scenarios — 5-prompt benchmark
+
+Purpose → run the **same 5 prompts** against every tool you evaluate (Remotion, Veo/Sora, Runway, CapCut AI, InVideo, Pictory, Canva…) so limitations show up side by side.
+Ladder → S1 trivial · S2 simple · S3 medium · S4 advanced · S5 deliberately beyond this tool.
+
+> ⚠️ Status: prompts + expected behaviour derived from repo code and docs. **Not executed in this session** — `Actual` column left blank for you to fill after running.
+
+```mermaid
+flowchart LR
+  S1[S1 Title card<br/>pure animation] --> S2[S2 Listicle Short<br/>data-driven]
+  S2 --> S3[S3 Footage + captions<br/>+ overlays]
+  S3 --> S4[S4 Topic → full Short<br/>script+voice+images]
+  S4 --> S5[S5 Cinematic +<br/>real presenter]
+  style S1 fill:#1b5e20,color:#fff
+  style S2 fill:#1b5e20,color:#fff
+  style S3 fill:#2e7d32,color:#fff
+  style S4 fill:#ef6c00,color:#fff
+  style S5 fill:#b71c1c,color:#fff
+```
+
+### S1 — Animated title card *(trivial)*
+
+**Prompt**
+> Create a 5-second 1080×1920 vertical video. Dark gradient background. Text "Hello World" fades in and scales up with a spring bounce, then a thin underline sweeps left→right. Export MP4.
+
+| | |
+|---|---|
+| Input | none |
+| Output | `s1.mp4`, 5s, 1080×1920, 30fps |
+| Remotion path | `npx create-video@latest` (blank) → one component, `spring()` + `interpolate()` → `npx remotion render` |
+| Predicted | 🟢 **Pass** — canonical use case, ~1 agent prompt |
+| Effort | < 5 min |
+| Cost | $0 |
+| Actual | _______ |
+
+### S2 — Data-driven listicle Short *(simple)*
+
+**Prompt**
+> Build a 20-second vertical Short titled "5 JavaScript Tricks". Read the 5 tips from a JSON array. Each tip slides in from the bottom with a stagger, shows an index badge and monospace code snippet, holds 3s, slides out. Add a top progress bar and background music. Duration must auto-derive from the number of items.
+
+| | |
+|---|---|
+| Input | `tips.json`, `music.mp3` |
+| Output | `s2.mp4`, ~20s, 1080×1920 |
+| Remotion path | `<Sequence>` per item + `calculateMetadata()` for auto-duration + `<Audio>` + `@remotion/shapes` |
+| Predicted | 🟢 **Pass** — this is Remotion's sweet spot; re-render with new JSON = new video, no editing |
+| Effort | 15–30 min |
+| Cost | $0 |
+| Actual | _______ |
+
+**Discriminator** → change JSON to 8 items, re-render. Tools without data-binding force manual re-edit.
+
+### S3 — Edit existing footage + captions + ornaments *(medium)*
+
+**Prompt**
+> Take `input.mp4` (60s talking-head, 1920×1080). Crop to 1080×1920. Auto-transcribe the audio and burn word-level TikTok-style captions (active word highlighted yellow). Add my logo watermark top-right at 60% opacity. Trim out 0:12–0:18. Punch-in zoom to 1.3× between 0:25 and 0:30 with easing. Add a bottom progress bar and an end card. Export MP4.
+
+| | |
+|---|---|
+| Input | `input.mp4`, `logo.png` |
+| Output | `s3.mp4`, ~54s, 1080×1920 |
+| Remotion path | `<OffthreadVideo trimBefore/trimAfter>` + `@remotion/whisper-web` or `install-whisper-cpp` → `@remotion/captions` → `<AbsoluteFill>` overlays + `interpolate()` zoom |
+| Predicted | 🟡 **Pass with effort** — every piece is first-class, but zoom/trim timings are hand-written numbers, not dragged on a timeline. Transcription is a separate build step. |
+| Effort | 1–3 h first time, then reusable template |
+| Cost | $0 (local Whisper) |
+| Actual | _______ |
+
+**Discriminator** → this is where "programmatic editor" vs "NLE" separates. Remotion wins on *repeatability*, loses on *first-time speed*.
+
+### S4 — Topic → complete AI Short, end to end *(advanced)*
+
+**Prompt**
+> Given only the topic "Why is the sky blue?", produce a 45-second vertical Short: write a hook-first script, generate a voiceover, generate 6 illustration images, apply Ken Burns pan/zoom per image, sync captions to the voice word-by-word, add background music and a subscribe end card, render 1080×1920, and upload to YouTube with title, description and tags.
+
+| | |
+|---|---|
+| Input | one topic string + API keys |
+| Output | `s4.mp4` + YouTube upload |
+| Remotion path | `packages/template-prompt-to-video` → LLM script (`gpt-4.1`) → images (`dall-e-3`) → ElevenLabs voice **with word timestamps** → Remotion render → YouTube Data API (you add this step) |
+| Predicted | 🟠 **Partial — orchestration, not generation.** Remotion renders and syncs perfectly; script/voice/images come from 3 external paid APIs you wire yourself. YouTube upload is not included in any template. |
+| Effort | 2–4 h to wire, then ~2 min/video unattended |
+| Cost | ~$0.30–0.60/video in API calls + $0 Remotion (free license) |
+| Actual | _______ |
+
+**Discriminator** → all-in-one tools (InVideo, Pictory, Revid) do this in one click but give you no control. Remotion gives total control but you assemble the pipeline.
+
+### S5 — Cinematic footage + real presenter *(deliberately out of scope)*
+
+**Prompt**
+> Generate a 30-second cinematic video: a photorealistic human presenter walks through a neon-lit Tokyo street at night, speaking my script directly to camera with accurate lip-sync, shallow depth of field, a slow dolly-in, anamorphic flares and 35mm film grain. Colour-grade teal-and-orange.
+
+| | |
+|---|---|
+| Input | script text |
+| Output | `s5.mp4`, 30s |
+| Remotion path | none for the footage. Remotion can only composite a clip produced elsewhere (Veo / Sora / Runway / HeyGen) and then add grain, flares, grade, captions, cuts |
+| Predicted | 🔴 **Fail on generation, pass on post** — Remotion has **no diffusion model, no image generation, no lip-sync, no human synthesis**. `@remotion/light-leaks`, effects and shaders handle grain/flares/grade only. |
+| Effort | n/a |
+| Cost | external video-gen API (typically $0.10–0.75 per second of footage) |
+| Actual | _______ |
+
+**Discriminator** → this scenario exists to expose the hard boundary: Remotion is a **compositor/compiler**, generative video tools are **content synthesizers**. They are complements, not competitors.
+
+### Summary matrix
+
+| # | Scenario | Difficulty | Remotion predicted | Bottleneck |
+|---|---|---|---|---|
+| S1 | Animated title card | ⬜ trivial | 🟢 Pass | none |
+| S2 | Data-driven listicle Short | 🟨 simple | 🟢 Pass | none — ideal fit |
+| S3 | Footage + captions + overlays | 🟧 medium | 🟡 Pass, manual timings | no drag timeline |
+| S4 | Topic → full AI Short | 🟥 advanced | 🟠 Partial | needs external LLM/TTS/image APIs |
+| S5 | Cinematic + real presenter | ⬛ beyond | 🔴 Fail (generation) | no generative model at all |
+
+### Scoring rubric — reuse for every tool
+
+| Criterion | Weight | 1 | 3 | 5 |
+|---|---|---|---|---|
+| Output fidelity vs prompt | 30% | unusable | roughly right | exactly as asked |
+| Control / editability | 20% | black box | presets only | every pixel + versionable code |
+| Repeatability at scale | 20% | manual each time | template + manual | data-driven, N videos from N rows |
+| Time to first render | 15% | > 1 day | hours | minutes |
+| Cost per finished minute | 15% | > $5 | $0.50–5 | < $0.50 |
+
+Expected Remotion profile → **high** on control + repeatability + cost, **low** on time-to-first-render and on anything requiring synthesized footage.
+
+### How to run the suite
+
+```bash
+npx create-video@latest              # 1. scaffold (blank / tiktok / prompt-to-video)
+npx remotion studio                  # 2. live preview, iterate with agent prompts
+npx remotion render <comp-id> out/sN.mp4 --props=./props.json
+# time it, record cost, screenshot the result, fill the Actual column
+```
+Log per scenario → wall-clock time, number of agent prompts needed, manual fixes required, $ spent, subjective 1–5 fidelity.
+
+---
+
+## 6. Example showcase
 
 From `packages/docs/src/data/showcase-videos.tsx` (remotion.dev/showcase):
 
